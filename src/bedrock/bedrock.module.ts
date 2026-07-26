@@ -19,5 +19,6 @@ import { ConfigService } from '@nestjs/config';
       },
     },
     BedrockService],
+  exports: [BedrockService],
 })
 export class BedrockModule {}

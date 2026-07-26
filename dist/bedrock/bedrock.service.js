@@ -22,38 +22,13 @@ let BedrockService = class BedrockService {
         this.modelId = configService.getOrThrow('BEDROCK_CHAT_MODEL_ID');
         this.embeddingModelId = configService.getOrThrow('BEDROCK_EMBEDDING_MODEL_ID');
     }
-    async smokeTest() {
-        const command = new client_bedrock_runtime_1.ConverseCommand({
-            modelId: this.modelId,
-            messages: [
-                {
-                    role: 'user',
-                    content: [
-                        {
-                            text: 'Reply with exactly: LifeGuide NestJS connection works',
-                        },
-                    ],
-                },
-            ],
-            inferenceConfig: {
-                maxTokens: 30,
-                temperature: 0,
-            },
+    smokeTest() {
+        return this.converse({
+            systemPrompt: 'Follow the user instruction exactly.',
+            userPrompt: 'Reply with exactly: LifeGuide NestJS connection works',
+            maxTokens: 30,
+            temperature: 0,
         });
-        const startedAt = Date.now();
-        const response = await this.client.send(command);
-        const totalLatencyMs = Date.now() - startedAt;
-        const text = response.output?.message?.content
-            ?.map((block) => block.text)
-            .filter((part) => typeof part === 'string')
-            .join('') ?? '';
-        return {
-            text,
-            stopReason: response.stopReason,
-            usage: response.usage,
-            bedrockLatencyMs: response.metrics?.latencyMs,
-            totalLatencyMs,
-        };
     }
     async createEmbedding(text) {
         const command = new client_bedrock_runtime_1.InvokeModelCommand({
@@ -74,6 +49,66 @@ let BedrockService = class BedrockService {
             throw new Error('Titan returned an invalid embedding response');
         }
         return parsed.embedding;
+    }
+    async converse(input) {
+        const command = new client_bedrock_runtime_1.ConverseCommand({
+            modelId: this.modelId,
+            system: [
+                {
+                    text: input.systemPrompt,
+                },
+            ],
+            messages: [
+                {
+                    role: 'user',
+                    content: [
+                        {
+                            text: input.userPrompt,
+                        },
+                    ],
+                },
+            ],
+            inferenceConfig: {
+                maxTokens: input.maxTokens ?? 500,
+                temperature: input.temperature ?? 0,
+            },
+        });
+        const startedAt = Date.now();
+        const response = await this.client.send(command);
+        const totalLatencyMs = Date.now() - startedAt;
+        const text = response.output?.message?.content
+            ?.map((block) => block.text)
+            .filter((part) => typeof part === 'string')
+            .join('') ?? '';
+        return {
+            text,
+            stopReason: response.stopReason,
+            usage: response.usage,
+            bedrockLatencyMs: response.metrics?.latencyMs,
+            totalLatencyMs,
+        };
+    }
+    async converseForAgent(input) {
+        const command = new client_bedrock_runtime_1.ConverseCommand({
+            modelId: this.modelId,
+            system: [
+                {
+                    text: input.systemPrompt,
+                },
+            ],
+            messages: input.messages,
+            toolConfig: input.toolConfig,
+            inferenceConfig: {
+                maxTokens: input.maxTokens ?? 600,
+                temperature: input.temperature ?? 0,
+            },
+        });
+        const startedAt = Date.now();
+        const response = await this.client.send(command);
+        return {
+            response,
+            totalLatencyMs: Date.now() - startedAt,
+        };
     }
 };
 exports.BedrockService = BedrockService;

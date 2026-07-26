@@ -9,7 +9,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.AppModule = void 0;
 const common_1 = require("@nestjs/common");
 const config_1 = require("@nestjs/config");
-const bedrock_module_1 = require("./bedrock/bedrock.module");
+const chat_module_1 = require("./chat/chat.module");
+const agent_module_1 = require("./agent/agent.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -20,7 +21,8 @@ exports.AppModule = AppModule = __decorate([
                 isGlobal: true,
                 cache: true,
             }),
-            bedrock_module_1.BedrockModule,
+            chat_module_1.ChatModule,
+            agent_module_1.AgentModule,
         ],
     })
 ], AppModule);

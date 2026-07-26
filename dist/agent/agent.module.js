@@ -6,15 +6,20 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
     return c > 3 && r && Object.defineProperty(target, key, r), r;
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.AppService = void 0;
+exports.AgentModule = void 0;
 const common_1 = require("@nestjs/common");
-let AppService = class AppService {
-    getHello() {
-        return 'Hello World!';
-    }
+const agent_service_1 = require("./agent.service");
+const agent_controller_1 = require("./agent.controller");
+const bedrock_module_1 = require("../bedrock/bedrock.module");
+const rag_module_1 = require("../rag/rag.module");
+let AgentModule = class AgentModule {
 };
-exports.AppService = AppService;
-exports.AppService = AppService = __decorate([
-    (0, common_1.Injectable)()
-], AppService);
-//# sourceMappingURL=app.service.js.map
+exports.AgentModule = AgentModule;
+exports.AgentModule = AgentModule = __decorate([
+    (0, common_1.Module)({
+        imports: [bedrock_module_1.BedrockModule, rag_module_1.RagModule],
+        controllers: [agent_controller_1.AgentController],
+        providers: [agent_service_1.AgentService],
+    })
+], AgentModule);
+//# sourceMappingURL=agent.module.js.map

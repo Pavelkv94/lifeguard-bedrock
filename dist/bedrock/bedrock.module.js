@@ -31,6 +31,7 @@ exports.BedrockModule = BedrockModule = __decorate([
             },
             bedrock_service_1.BedrockService
         ],
+        exports: [bedrock_service_1.BedrockService],
     })
 ], BedrockModule);
 //# sourceMappingURL=bedrock.module.js.map

@@ -437,22 +437,29 @@ validTo: null
 - [x] Cosine similarity experiment.
 - [x] Выбор managed RAG architecture.
 - [x] Подготовка Markdown knowledge documents.
-- [x] S3 data-source bucket `lifeguide-s3` created in place of the initially
-      misspelled `lifeguard-s3` bucket.
+- [x] S3 data-source bucket `lifeguide-s3` created.
 - [x] Four Markdown sources and four matching `.metadata.json` sidecars uploaded
       to `s3://lifeguide-s3/knowledge/` through the `lifeguide-dev` profile.
 - [x] S3 Vectors vector store created by the Knowledge Base wizard.
 - [x] Bedrock Knowledge Base `lifeguide-kb` created (`U0S5M1BTKG`).
 - [x] S3 data source created (`KULHKXJRKY`) and ingestion/sync completed
       successfully according to the AWS Console.
-- [ ] `Retrieve` из AWS CLI.
-- [ ] `Retrieve` из NestJS.
-- [ ] Grounded Converse response с citations.
+- [x] `Retrieve` из AWS CLI.
+- [x] `Retrieve` из NestJS через `RagModule`.
+- [x] End-to-end Retrieve → context → Converse response с chunk citations.
 - [ ] Tool calling.
 - [ ] Workflow state и human approval.
 - [ ] Retries, security и observability.
 - [ ] Evaluation dataset и tests.
 - [ ] Interview walkthrough.
+
+### Retrieval score и порог
+
+`score` из `Retrieve` оценивает связь `query ↔ retrieved chunk`, а не
+правильность или уверенность готового ответа. `minimumRelevanceScore` — локальный
+порог LifeGuide: chunks ниже него не передаются модели. Значение `0.3` является
+стартовой гипотезой и должно калиброваться на наборе релевантных и нерелевантных
+вопросов; его нельзя читать как «ответ верен на 30%».
 
 ## 13. Knowledge corpus created
 
@@ -476,11 +483,9 @@ knowledge/
 Следующий шаг:
 
 1. добавить Knowledge Base ID в локальную конфигурацию NestJS;
-2. выдать `lifeguide-dev` право `bedrock:Retrieve` на конкретную Knowledge Base;
-3. проверить raw retrieval через AWS CLI;
-4. подключить `BedrockAgentRuntimeClient` к NestJS;
-5. построить grounded Converse prompt из retrieved chunks;
-6. вернуть answer, citations, retrieval scores и usage через `POST /chat`.
+2. подключить `BedrockAgentRuntimeClient` к NestJS;
+3. построить grounded Converse prompt из retrieved chunks;
+4. вернуть answer, citations, retrieval scores и usage через `POST /chat`.
 
 ## 14. Короткий ответ для интервью на текущем этапе
 
@@ -492,7 +497,62 @@ knowledge/
 > Vectors to get managed ingestion and retrieval, while keeping generation and
 > tool orchestration in my NestJS service.
 
-## 15. IAM review before Knowledge Base provisioning
+## Revised schedule after choosing managed RAG
+
+Переход с PostgreSQL/pgvector на Bedrock Knowledge Bases + S3 Vectors убрал:
+
+- Docker/PostgreSQL setup;
+- schema и migrations;
+- vector serialization и SQL similarity queries;
+- custom indexing pipeline и database integration.
+
+Вместо этого практически изучены:
+
+- S3 data source и metadata sidecars;
+- Knowledge Base service role;
+- fixed-size managed chunking;
+- Titan-powered managed ingestion;
+- S3 Vectors;
+- incremental sync;
+- raw Retrieve API и metadata filtering.
+
+### Остаток на 25 июля
+
+1. `RagModule` и `BedrockAgentRuntimeClient` в NestJS.
+2. Типизированный `POST /rag/retrieve` с validation и optional topic filter.
+3. `ChatModule`: Retrieve → context assembly → Converse.
+4. Grounded answer, citations, relevance threshold и no-context fallback.
+5. Один end-to-end smoke test и краткий code review.
+
+Целевой результат дня:
+
+```text
+POST /chat
+  → Knowledge Base Retrieve
+  → selected chunks
+  → Converse
+  → grounded answer + sources + usage
+```
+
+Оценка остатка: 3–4 часа с объяснениями и самостоятельным написанием кода.
+
+### План на 26 июля
+
+1. Bedrock tool calling и ограниченный agent loop.
+2. LifeGuide tools и structured input validation.
+3. Workflow state и human approval для внешнего действия.
+4. Timeouts, retries, loop/token limits и error mapping.
+5. Prompt injection, authorization boundaries и sensitive-data logging.
+6. Evaluation dataset, retrieval checks и unit tests с AWS mocks.
+7. Concept review: Knowledge Bases vs custom RAG, Agents vs custom loop,
+   Lambda vs ECS, SQS/DLQ и production deployment.
+8. Пятиминутная защита проекта и mock technical questions на английском.
+
+Оценка: 7–9 часов. При нехватке времени сокращаются UI, дополнительные tools,
+SQS/Lambda hands-on и глубокая полировка; не сокращаются end-to-end RAG, один
+tool-calling flow, безопасность/evaluation и репетиция интервью.
+
+## 15. IAM and ingestion lessons
 
 Проверенная policy `LifeGuideDeveloper` разрешает model invocation и операции с
 объектами уже существующего обычного S3 bucket, но пока не покрывает создание и
@@ -516,7 +576,7 @@ Developer role не обязана напрямую выполнять `s3vector
 `s3vectors:QueryVectors`, если приложение обращается к Knowledge Base через
 `bedrock:Retrieve`: downstream-доступ выполняет service role Bedrock.
 
-Текущей developer policy не хватает как минимум:
+Для provisioning Knowledge Base infrastructure нужны:
 
 - `s3:CreateBucket` для создания обычного source bucket;
 - Knowledge Base/Data Source/Ingestion Job management actions для provisioning;
@@ -529,3 +589,186 @@ Developer role не обязана напрямую выполнять `s3vector
 однократно через административный SSO profile, а runtime-доступ приложения оставить
 на `lifeguide-dev`. После создания bucket и Knowledge Base сузить ресурсы в policy
 до конкретных ARN вместо `Resource: "*"`.
+
+Для runtime роли `LifeGuideDeveloper` добавлен `bedrock:Retrieve` на конкретный
+Knowledge Base ARN. Практический вывод: создание data source и ingestion — разные
+операции; до первого sync vector index не содержит chunks.
+
+Initial ingestion затем успешно завершён:
+
+```text
+job EUXDB7UUBN → COMPLETE
+documents scanned: 4
+metadata documents scanned: 4
+new documents indexed: 4
+documents failed: 0
+```
+
+Повторный sync `8B9IWRTAID` также завершился `COMPLETE`, просканировал те же четыре
+source documents и четыре metadata sidecars, но показал `new documents indexed: 0`.
+Это ожидаемое incremental-sync поведение: неизменившиеся документы не были повторно
+индексированы.
+
+## 16. Raw retrieval through AWS CLI
+
+После ingestion выполнен `bedrock-agent-runtime retrieve` с вопросом:
+
+```text
+What documents do I need to apply for a PESEL number?
+```
+
+Knowledge Base вернула релевантный PESEL chunk первым результатом:
+
+```text
+score:    0.6899188149915861
+source:   s3://lifeguide-s3/knowledge/pesel-for-foreigners.md
+topic:    pesel
+country:  PL
+language: en
+```
+
+В тексте retrieved chunk присутствуют необходимые факты: application form,
+identity document, handwritten signature и legal basis. Sidecar metadata успешно
+прикреплена к chunk вместе с системными полями Knowledge Base (`data-source-id` и
+`chunk-id`).
+
+Главный вывод: `Retrieve` не генерирует ответ. Он возвращает raw chunks, relevance
+scores, locations и metadata. Следующий application layer должен выбрать chunks,
+собрать ограниченный context, вызвать Converse и вернуть grounded answer с sources.
+
+### Metadata filtering experiment
+
+Выполнен retrieval с общим вопросом `What documents do I need?` и filter:
+
+```json
+{
+  "equals": {
+    "key": "topic",
+    "value": "pesel"
+  }
+}
+```
+
+Knowledge Base вернула два результата, оба из `pesel-for-foreigners.md` и с
+`topic=pesel`. Scores (`0.3799` и `0.3599`) ниже, чем у явно сформулированного
+PESEL-вопроса, потому что query менее специфичен.
+
+Практические выводы:
+
+- metadata filter ограничивает candidate set до semantic ranking;
+- `numberOfResults` — максимальное количество, а не гарантия количества результатов;
+- overlap виден как повтор контекста на границе соседних chunks;
+- metadata filtering полезен для topic/tenant/access boundaries, но security
+  authorization всё равно должно выполняться приложением до retrieval.
+
+## 17. Bedrock clients and commands
+
+AWS SDK v3 использует паттерн:
+
+```text
+Client  = endpoint, Region, credentials, signing, HTTP transport и retries
+Command = одна конкретная AWS operation с input/output contract
+```
+
+Client создаётся один раз через NestJS DI и переиспользуется. Command создаётся на
+каждую операцию.
+
+### Model runtime
+
+```text
+BedrockRuntimeClient
+├── ConverseCommand   → унифицированный chat/tool-calling API
+└── InvokeModelCommand → provider-specific payload, используется для Titan Embeddings
+```
+
+### Knowledge Base and agent runtime
+
+```text
+BedrockAgentRuntimeClient
+├── RetrieveCommand → chunks, relevance scores, locations и metadata
+└── RetrieveAndGenerateCommand → managed retrieval + generation + citations
+```
+
+Название `AgentRuntime` не требует использования Bedrock Agents: Knowledge Base
+runtime API также находится в этом client.
+
+LifeGuide использует controlled RAG вместо `RetrieveAndGenerate`:
+
+```text
+R: RetrieveCommand
+   → получить raw chunks
+
+A: NestJS context assembly
+   → применить filters/threshold и собрать ограниченный context
+
+G: ConverseCommand
+   → сгенерировать grounded answer
+```
+
+Это сохраняет контроль над sources, prompt, token budget, no-context fallback,
+model selection, tool calling и observability.
+
+Control plane (`BedrockAgentClient`) создаёт Knowledge Base/data source и запускает
+ingestion редко. Runtime clients обслуживают пользовательские запросы постоянно.
+
+## 18. NestJS RagModule
+
+Реализован application adapter над Knowledge Base Retrieve API:
+
+```text
+POST /rag/retrieve
+  → RetrieveKnowledgeDto + global ValidationPipe
+  → RagService
+  → BedrockAgentRuntimeClient
+  → RetrieveCommand
+  → normalized RetrievedChunk[]
+```
+
+`RetrieveKnowledgeDto` проверяет query, `numberOfResults` (1–10) и разрешённые
+topic values. `whitelist` + `forbidNonWhitelisted` отклоняют неизвестные HTTP fields.
+
+`RagService` скрывает AWS SDK response за внутренним типом `RetrievedChunk`:
+`text`, `score`, `sourceUri`, `metadata`. Это не даёт будущему `ChatModule`
+зависеть от SDK-specific структуры. Optional topic преобразуется в Knowledge Base
+metadata filter. Текущая версия компилируется успешно.
+
+## 19. First end-to-end RAG response
+
+Реализован основной vertical slice:
+
+```text
+POST /chat
+  → RagService.retrieve()
+  → relevance threshold
+  → context assembly with SOURCE IDs
+  → BedrockService.converse()
+  → answer + chunk sources + usage + latency
+```
+
+Первый вопрос о документах для PESEL вернул поддержанный источниками ответ с двумя
+chunks из `pesel-for-foreigners.md`. В ответ вошли application form, identity
+document, handwritten signature, legal basis, free service и автоматическое
+назначение PESEL при residence registration.
+
+Метрики первого end-to-end вызова:
+
+```text
+retrieved chunks:       2
+accepted chunks:        2
+scores:                 0.6899 / 0.5938
+input tokens:           896
+output tokens:          328
+total tokens:           1224
+Bedrock model latency:  3256 ms
+generation call total:  4067 ms
+end-to-end total:       5243 ms
+```
+
+Разница между end-to-end и generation latency включает Knowledge Base retrieval и
+application orchestration. Chunk-level SOURCE IDs корректно связали утверждения с
+retrieved context.
+
+Терминологическое улучшение: текущее поле `grounded: true` означает только наличие
+принятого retrieval context. Оно не доказывает factual groundedness каждого
+утверждения. Поле следует переименовать в `hasGroundingContext`, а groundedness
+оценивать отдельно через expected facts/citations и negative evaluation cases.

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { BedrockModule } from './bedrock/bedrock.module';
+import { ChatModule } from './chat/chat.module';
+import { AgentModule } from './agent/agent.module';
 
 @Module({
   imports: [
@@ -8,7 +9,8 @@ import { BedrockModule } from './bedrock/bedrock.module';
       isGlobal: true,
       cache: true,
     }),
-    BedrockModule,
+    ChatModule,
+    AgentModule,
   ],
 })
 export class AppModule {}

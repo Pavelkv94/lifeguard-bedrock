@@ -4,12 +4,44 @@ import {
   BedrockRuntimeClient,
   ConverseCommand,
   InvokeModelCommand,
+  type ConverseCommandOutput,
+  type Message,
+  type ToolConfiguration,
 } from '@aws-sdk/client-bedrock-runtime';
 
 interface TitanEmbeddingResponse {
-    embedding: number[];
-    inputTextTokenCount: number;
-  }
+  embedding: number[];
+  inputTextTokenCount: number;
+}
+
+export interface ConverseTextInput {
+  systemPrompt: string;
+  userPrompt: string;
+  maxTokens?: number;
+  temperature?: number;
+}
+
+
+export interface ConverseTextResult {
+  text: string;
+  stopReason: ConverseCommandOutput['stopReason'];
+  usage: ConverseCommandOutput['usage'];
+  bedrockLatencyMs: number | undefined;
+  totalLatencyMs: number;
+}
+
+export interface AgentConverseInput {
+  systemPrompt: string;
+  messages: Message[];
+  toolConfig: ToolConfiguration;
+  maxTokens?: number;
+  temperature?: number;
+}
+
+export interface AgentConverseResult {
+  response: ConverseCommandOutput;
+  totalLatencyMs: number;
+}
 
 @Injectable()
 export class BedrockService {
@@ -28,22 +60,64 @@ export class BedrockService {
     );
   }
 
-  async smokeTest() {
+  smokeTest(): Promise<ConverseTextResult> {
+    return this.converse({
+      systemPrompt: 'Follow the user instruction exactly.',
+      userPrompt:
+        'Reply with exactly: LifeGuide NestJS connection works',
+      maxTokens: 30,
+      temperature: 0,
+    });
+  }
+
+  async createEmbedding(text: string): Promise<number[]> {
+    const command = new InvokeModelCommand({
+      modelId: this.embeddingModelId,
+      contentType: 'application/json',
+      accept: 'application/json',
+      body: JSON.stringify({
+        inputText: text,
+        dimensions: 512,
+        normalize: true,
+        embeddingTypes: ['float'],
+      }),
+    });
+
+    const response = await this.client.send(command);
+
+    const responseBody = new TextDecoder().decode(response.body);
+    const parsed = JSON.parse(responseBody) as TitanEmbeddingResponse;
+
+    if (!Array.isArray(parsed.embedding)) {
+      throw new Error('Titan returned an invalid embedding response');
+    }
+
+    return parsed.embedding;
+  }
+
+  async converse(
+    input: ConverseTextInput,
+  ): Promise<ConverseTextResult> {
     const command = new ConverseCommand({
       modelId: this.modelId,
+      system: [
+        {
+          text: input.systemPrompt,
+        },
+      ],
       messages: [
         {
           role: 'user',
           content: [
             {
-              text: 'Reply with exactly: LifeGuide NestJS connection works',
+              text: input.userPrompt,
             },
           ],
         },
       ],
       inferenceConfig: {
-        maxTokens: 30,
-        temperature: 0,
+        maxTokens: input.maxTokens ?? 500,
+        temperature: input.temperature ?? 0,
       },
     });
 
@@ -66,28 +140,30 @@ export class BedrockService {
     };
   }
 
-  async createEmbedding(text: string): Promise<number[]> {
-    const command = new InvokeModelCommand({
-      modelId: this.embeddingModelId,
-      contentType: 'application/json',
-      accept: 'application/json',
-      body: JSON.stringify({
-        inputText: text,
-        dimensions: 512,
-        normalize: true,
-        embeddingTypes: ['float'],
-      }),
+  async converseForAgent(
+    input: AgentConverseInput,
+  ): Promise<AgentConverseResult> {
+    const command = new ConverseCommand({
+      modelId: this.modelId,
+      system: [
+        {
+          text: input.systemPrompt,
+        },
+      ],
+      messages: input.messages,
+      toolConfig: input.toolConfig,
+      inferenceConfig: {
+        maxTokens: input.maxTokens ?? 600,
+        temperature: input.temperature ?? 0,
+      },
     });
-  
+
+    const startedAt = Date.now();
     const response = await this.client.send(command);
-  
-    const responseBody = new TextDecoder().decode(response.body);
-    const parsed = JSON.parse(responseBody) as TitanEmbeddingResponse;
-  
-    if (!Array.isArray(parsed.embedding)) {
-      throw new Error('Titan returned an invalid embedding response');
-    }
-  
-    return parsed.embedding;
+
+    return {
+      response,
+      totalLatencyMs: Date.now() - startedAt,
+    };
   }
 }
