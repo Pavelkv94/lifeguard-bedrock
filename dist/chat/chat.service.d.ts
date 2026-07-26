@@ -8,7 +8,6 @@ export interface ChatInput {
 export declare class ChatService {
     private readonly ragService;
     private readonly bedrockService;
-    private readonly minimumRelevanceScore;
     constructor(ragService: RagService, bedrockService: BedrockService);
     answer(input: ChatInput): Promise<{
         grounded: boolean;

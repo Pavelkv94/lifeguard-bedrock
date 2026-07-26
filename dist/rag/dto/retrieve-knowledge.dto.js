@@ -32,12 +32,7 @@ __decorate([
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
-    (0, class_validator_1.IsIn)([
-        'pesel',
-        'residence_registration',
-        'school_enrollment',
-        'healthcare',
-    ]),
+    (0, class_validator_1.IsIn)(['pesel', 'residence_registration', 'school_enrollment', 'healthcare']),
     __metadata("design:type", String)
 ], RetrieveKnowledgeDto.prototype, "topic", void 0);
 //# sourceMappingURL=retrieve-knowledge.dto.js.map

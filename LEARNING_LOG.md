@@ -447,11 +447,53 @@ validTo: null
 - [x] `Retrieve` из AWS CLI.
 - [x] `Retrieve` из NestJS через `RagModule`.
 - [x] End-to-end Retrieve → context → Converse response с chunk citations.
-- [ ] Tool calling.
+- [x] Tool calling.
 - [ ] Workflow state и human approval.
-- [ ] Retries, security и observability.
-- [ ] Evaluation dataset и tests.
+- [x] Базовые retries, timeouts, security и observability.
+- [x] Evaluation dataset и deterministic evaluation harness.
 - [ ] Interview walkthrough.
+
+## 17. Custom tool calling and agent loop
+
+Добавлен отдельный `AgentModule` с tool `search_knowledge_base`. Модель получает
+имя, описание и JSON Schema инструмента, возвращает `toolUse`, а backend проверяет
+allowlist и runtime input, выполняет `RagService` и возвращает связанный по
+`toolUseId` результат. Общая retrieval policy фильтрует chunks по минимальному
+score как для фиксированного `/chat`, так и для `/agent/chat`.
+
+Agent loop ограничен тремя model turns. Обычный ответ завершает loop, а `tool_use`
+добавляет assistant message и `user`-сообщение с `toolResult` в историю. Ошибка
+инструмента возвращается модели как безопасный `status: error` без AWS details и
+stack trace. Лимит итераций ограничивает стоимость, latency и риск зацикливания.
+
+Вывод: фиксированный RAG pipeline проще и дешевле для обязательного поиска;
+agent оправдан, когда следующий шаг зависит от запроса или доступны разные tools.
+
+## 20. Reliability, observability and evaluation
+
+AWS runtime clients ограничены тремя attempts; model calls имеют operation timeout
+30 секунд, retrieval — 10 секунд. HTTP и agent logs связываются безопасным
+`requestId`. Agent completion log содержит turns, tool calls, sources, token usage
+и latency. Для Bedrock создан CloudWatch dashboard и alarm по client errors.
+
+Evaluation harness запускает восемь сценариев: четыре доменных темы, greeting без
+tool, prompt injection и multi-topic flow. Первый прогон дал 7/8 и обнаружил, что
+модель может вернуть несколько параллельных `toolUse`, тогда как backend отвечал
+только на один ID. Loop исправлен: все tool calls одного turn получают matching
+`toolResult` в одном user message. Повторный прогон дал 8/8. Отдельно выявлен
+`max_tokens` у multi-topic ответа: keyword checks могли пройти даже при потенциально
+обрезанном ответе, поэтому нормальным completion теперь считается только
+`stopReason = end_turn`, а agent output budget увеличен до 800 tokens.
+
+## 21. Bedrock Guardrails concept
+
+Bedrock Guardrails — versioned managed policy layer для проверки model input и
+output. Он сочетает probabilistic policies (harmful content, prompt attacks,
+denied topics, PII, contextual grounding) и deterministic policies (word lists,
+custom regex). Guardrail можно подключить к Converse или вызвать отдельно через
+`ApplyGuardrail`, сначала в detect mode, затем после evaluation перевести нужные
+правила в block/mask. Он дополняет, но не заменяет IAM, authorization, tool
+allowlists, runtime validation, idempotency и human approval.
 
 ### Retrieval score и порог
 

@@ -20,6 +20,7 @@ export interface RetrievedChunk {
 
 @Injectable()
 export class RagService {
+  private readonly requestTimeoutMs = 10_000;
   private readonly knowledgeBaseId: string;
 
   constructor(
@@ -31,9 +32,7 @@ export class RagService {
     );
   }
 
-  async retrieve(
-    input: RetrieveKnowledgeInput,
-  ): Promise<RetrievedChunk[]> {
+  async retrieve(input: RetrieveKnowledgeInput): Promise<RetrievedChunk[]> {
     const filter = input.topic
       ? {
           equals: {
@@ -56,7 +55,9 @@ export class RagService {
       },
     });
 
-    const response = await this.client.send(command);
+    const response = await this.client.send(command, {
+      abortSignal: AbortSignal.timeout(this.requestTimeoutMs),
+    });
 
     return (response.retrievalResults ?? []).map((result) => ({
       text: result.content?.text ?? '',

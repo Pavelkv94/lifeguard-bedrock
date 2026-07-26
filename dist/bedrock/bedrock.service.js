@@ -15,6 +15,7 @@ const config_1 = require("@nestjs/config");
 const client_bedrock_runtime_1 = require("@aws-sdk/client-bedrock-runtime");
 let BedrockService = class BedrockService {
     client;
+    requestTimeoutMs = 30_000;
     modelId;
     embeddingModelId;
     constructor(client, configService) {
@@ -42,7 +43,9 @@ let BedrockService = class BedrockService {
                 embeddingTypes: ['float'],
             }),
         });
-        const response = await this.client.send(command);
+        const response = await this.client.send(command, {
+            abortSignal: AbortSignal.timeout(this.requestTimeoutMs),
+        });
         const responseBody = new TextDecoder().decode(response.body);
         const parsed = JSON.parse(responseBody);
         if (!Array.isArray(parsed.embedding)) {
@@ -74,7 +77,9 @@ let BedrockService = class BedrockService {
             },
         });
         const startedAt = Date.now();
-        const response = await this.client.send(command);
+        const response = await this.client.send(command, {
+            abortSignal: AbortSignal.timeout(this.requestTimeoutMs),
+        });
         const totalLatencyMs = Date.now() - startedAt;
         const text = response.output?.message?.content
             ?.map((block) => block.text)
@@ -104,7 +109,9 @@ let BedrockService = class BedrockService {
             },
         });
         const startedAt = Date.now();
-        const response = await this.client.send(command);
+        const response = await this.client.send(command, {
+            abortSignal: AbortSignal.timeout(this.requestTimeoutMs),
+        });
         return {
             response,
             totalLatencyMs: Date.now() - startedAt,

@@ -15,10 +15,11 @@ import { ConfigService } from '@nestjs/config';
 
         return new BedrockAgentRuntimeClient({
           region,
+          maxAttempts: 3,
         });
       },
     },
-    RagService
+    RagService,
   ],
   exports: [RagService],
 })

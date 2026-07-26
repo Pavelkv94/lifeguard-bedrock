@@ -15,10 +15,12 @@ import { ConfigService } from '@nestjs/config';
 
         return new BedrockRuntimeClient({
           region,
+          maxAttempts: 3,
         });
       },
     },
-    BedrockService],
+    BedrockService,
+  ],
   exports: [BedrockService],
 })
 export class BedrockModule {}

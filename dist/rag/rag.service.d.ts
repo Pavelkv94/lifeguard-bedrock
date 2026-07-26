@@ -13,6 +13,7 @@ export interface RetrievedChunk {
 }
 export declare class RagService {
     private readonly client;
+    private readonly requestTimeoutMs;
     private readonly knowledgeBaseId;
     constructor(client: BedrockAgentRuntimeClient, configService: ConfigService);
     retrieve(input: RetrieveKnowledgeInput): Promise<RetrievedChunk[]>;

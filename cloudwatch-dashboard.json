@@ -1,0 +1,83 @@
+{
+    "widgets": [
+      {
+        "type": "metric",
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 6,
+        "properties": {
+          "title": "Bedrock invocations and errors",
+          "region": "eu-central-1",
+          "view": "timeSeries",
+          "period": 300,
+          "stat": "Sum",
+          "metrics": [
+            ["AWS/Bedrock", "Invocations", { "label": "Successful invocations" }],
+            ["AWS/Bedrock", "InvocationClientErrors", { "label": "Client errors" }],
+            ["AWS/Bedrock", "InvocationServerErrors", { "label": "Server errors" }],
+            ["AWS/Bedrock", "InvocationThrottles", { "label": "Throttles" }]
+          ]
+        }
+      },
+      {
+        "type": "metric",
+        "x": 12,
+        "y": 0,
+        "width": 12,
+        "height": 6,
+        "properties": {
+          "title": "Bedrock invocation latency",
+          "region": "eu-central-1",
+          "view": "timeSeries",
+          "period": 300,
+          "metrics": [
+            [
+              "AWS/Bedrock",
+              "InvocationLatency",
+              { "stat": "Average", "label": "Average latency" }
+            ],
+            [
+              "AWS/Bedrock",
+              "InvocationLatency",
+              { "stat": "p95", "label": "p95 latency" }
+            ]
+          ],
+          "yAxis": {
+            "left": {
+              "label": "Milliseconds",
+              "showUnits": true
+            }
+          }
+        }
+      },
+      {
+        "type": "metric",
+        "x": 0,
+        "y": 6,
+        "width": 12,
+        "height": 6,
+        "properties": {
+          "title": "Bedrock token consumption",
+          "region": "eu-central-1",
+          "view": "timeSeries",
+          "period": 300,
+          "stat": "Sum",
+          "metrics": [
+            ["AWS/Bedrock", "InputTokenCount", { "label": "Input tokens" }],
+            ["AWS/Bedrock", "OutputTokenCount", { "label": "Output tokens" }]
+          ]
+        }
+      },
+      {
+        "type": "text",
+        "x": 12,
+        "y": 6,
+        "width": 12,
+        "height": 6,
+        "properties": {
+          "markdown": "## LifeGuide observability\n\nApplication logs:\n- `http_request_completed`\n- `agent_run_completed`\n\nCorrelation field: `requestId`\n\nApplication-level metrics:\n- iterations\n- toolCallCount\n- sourceCount\n- total tokens\n- end-to-end latency\n\nBedrock service metrics on this dashboard are account-level."
+        }
+      }
+    ]
+  }

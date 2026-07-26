@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { BedrockService } from '../bedrock/bedrock.service';
 import { RagService } from '../rag/rag.service';
+import { selectRelevantChunks } from '../rag/retrieval-policy';
 
 export interface ChatInput {
   question: string;
@@ -10,8 +11,6 @@ export interface ChatInput {
 
 @Injectable()
 export class ChatService {
-  private readonly minimumRelevanceScore = 0.3;
-
   constructor(
     private readonly ragService: RagService,
     private readonly bedrockService: BedrockService,
@@ -26,12 +25,8 @@ export class ChatService {
       ...(input.topic ? { topic: input.topic } : {}),
     });
 
-    const acceptedChunks = retrievedChunks.filter(
-      (chunk) =>
-        chunk.text.length > 0 &&
-        chunk.score !== null &&
-        chunk.score >= this.minimumRelevanceScore,
-    );
+    const selection = selectRelevantChunks(retrievedChunks);
+    const acceptedChunks = selection.chunks;
 
     if (acceptedChunks.length === 0) {
       return {
@@ -40,9 +35,9 @@ export class ChatService {
           'I could not find enough reliable information in the available official sources. Please verify the question with the responsible authority.',
         sources: [],
         retrieval: {
-          retrievedCount: retrievedChunks.length,
-          acceptedCount: 0,
-          minimumScore: this.minimumRelevanceScore,
+          retrievedCount: selection.retrievedCount,
+          acceptedCount: selection.acceptedCount,
+          minimumScore: selection.minimumScore,
         },
         generation: null,
         totalLatencyMs: Date.now() - startedAt,
@@ -101,9 +96,9 @@ ${input.question}
         metadata: chunk.metadata,
       })),
       retrieval: {
-        retrievedCount: retrievedChunks.length,
-        acceptedCount: acceptedChunks.length,
-        minimumScore: this.minimumRelevanceScore,
+        retrievedCount: selection.retrievedCount,
+        acceptedCount: selection.acceptedCount,
+        minimumScore: selection.minimumScore,
       },
       generation: {
         stopReason: generation.stopReason,

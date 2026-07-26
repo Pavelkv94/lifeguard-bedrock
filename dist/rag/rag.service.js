@@ -15,6 +15,7 @@ const config_1 = require("@nestjs/config");
 const client_bedrock_agent_runtime_1 = require("@aws-sdk/client-bedrock-agent-runtime");
 let RagService = class RagService {
     client;
+    requestTimeoutMs = 10_000;
     knowledgeBaseId;
     constructor(client, configService) {
         this.client = client;
@@ -41,7 +42,9 @@ let RagService = class RagService {
                 },
             },
         });
-        const response = await this.client.send(command);
+        const response = await this.client.send(command, {
+            abortSignal: AbortSignal.timeout(this.requestTimeoutMs),
+        });
         return (response.retrievalResults ?? []).map((result) => ({
             text: result.content?.text ?? '',
             score: result.score ?? null,

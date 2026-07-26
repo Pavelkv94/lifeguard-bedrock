@@ -26,10 +26,11 @@ exports.BedrockModule = BedrockModule = __decorate([
                     const region = configService.getOrThrow('AWS_REGION');
                     return new client_bedrock_runtime_1.BedrockRuntimeClient({
                         region,
+                        maxAttempts: 3,
                     });
                 },
             },
-            bedrock_service_1.BedrockService
+            bedrock_service_1.BedrockService,
         ],
         exports: [bedrock_service_1.BedrockService],
     })

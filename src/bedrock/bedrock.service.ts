@@ -21,7 +21,6 @@ export interface ConverseTextInput {
   temperature?: number;
 }
 
-
 export interface ConverseTextResult {
   text: string;
   stopReason: ConverseCommandOutput['stopReason'];
@@ -45,6 +44,7 @@ export interface AgentConverseResult {
 
 @Injectable()
 export class BedrockService {
+  private readonly requestTimeoutMs = 30_000;
   private readonly modelId: string;
   private readonly embeddingModelId: string;
 
@@ -52,9 +52,7 @@ export class BedrockService {
     private readonly client: BedrockRuntimeClient,
     configService: ConfigService,
   ) {
-    this.modelId = configService.getOrThrow<string>(
-      'BEDROCK_CHAT_MODEL_ID',
-    );
+    this.modelId = configService.getOrThrow<string>('BEDROCK_CHAT_MODEL_ID');
     this.embeddingModelId = configService.getOrThrow<string>(
       'BEDROCK_EMBEDDING_MODEL_ID',
     );
@@ -63,8 +61,7 @@ export class BedrockService {
   smokeTest(): Promise<ConverseTextResult> {
     return this.converse({
       systemPrompt: 'Follow the user instruction exactly.',
-      userPrompt:
-        'Reply with exactly: LifeGuide NestJS connection works',
+      userPrompt: 'Reply with exactly: LifeGuide NestJS connection works',
       maxTokens: 30,
       temperature: 0,
     });
@@ -83,7 +80,9 @@ export class BedrockService {
       }),
     });
 
-    const response = await this.client.send(command);
+    const response = await this.client.send(command, {
+      abortSignal: AbortSignal.timeout(this.requestTimeoutMs),
+    });
 
     const responseBody = new TextDecoder().decode(response.body);
     const parsed = JSON.parse(responseBody) as TitanEmbeddingResponse;
@@ -95,9 +94,7 @@ export class BedrockService {
     return parsed.embedding;
   }
 
-  async converse(
-    input: ConverseTextInput,
-  ): Promise<ConverseTextResult> {
+  async converse(input: ConverseTextInput): Promise<ConverseTextResult> {
     const command = new ConverseCommand({
       modelId: this.modelId,
       system: [
@@ -122,7 +119,9 @@ export class BedrockService {
     });
 
     const startedAt = Date.now();
-    const response = await this.client.send(command);
+    const response = await this.client.send(command, {
+      abortSignal: AbortSignal.timeout(this.requestTimeoutMs),
+    });
     const totalLatencyMs = Date.now() - startedAt;
 
     const text =
@@ -159,7 +158,9 @@ export class BedrockService {
     });
 
     const startedAt = Date.now();
-    const response = await this.client.send(command);
+    const response = await this.client.send(command, {
+      abortSignal: AbortSignal.timeout(this.requestTimeoutMs),
+    });
 
     return {
       response,

@@ -13,10 +13,10 @@ exports.ChatService = void 0;
 const common_1 = require("@nestjs/common");
 const bedrock_service_1 = require("../bedrock/bedrock.service");
 const rag_service_1 = require("../rag/rag.service");
+const retrieval_policy_1 = require("../rag/retrieval-policy");
 let ChatService = class ChatService {
     ragService;
     bedrockService;
-    minimumRelevanceScore = 0.3;
     constructor(ragService, bedrockService) {
         this.ragService = ragService;
         this.bedrockService = bedrockService;
@@ -28,18 +28,17 @@ let ChatService = class ChatService {
             numberOfResults: input.numberOfResults,
             ...(input.topic ? { topic: input.topic } : {}),
         });
-        const acceptedChunks = retrievedChunks.filter((chunk) => chunk.text.length > 0 &&
-            chunk.score !== null &&
-            chunk.score >= this.minimumRelevanceScore);
+        const selection = (0, retrieval_policy_1.selectRelevantChunks)(retrievedChunks);
+        const acceptedChunks = selection.chunks;
         if (acceptedChunks.length === 0) {
             return {
                 grounded: false,
                 answer: 'I could not find enough reliable information in the available official sources. Please verify the question with the responsible authority.',
                 sources: [],
                 retrieval: {
-                    retrievedCount: retrievedChunks.length,
-                    acceptedCount: 0,
-                    minimumScore: this.minimumRelevanceScore,
+                    retrievedCount: selection.retrievedCount,
+                    acceptedCount: selection.acceptedCount,
+                    minimumScore: selection.minimumScore,
                 },
                 generation: null,
                 totalLatencyMs: Date.now() - startedAt,
@@ -91,9 +90,9 @@ ${input.question}
                 metadata: chunk.metadata,
             })),
             retrieval: {
-                retrievedCount: retrievedChunks.length,
-                acceptedCount: acceptedChunks.length,
-                minimumScore: this.minimumRelevanceScore,
+                retrievedCount: selection.retrievedCount,
+                acceptedCount: selection.acceptedCount,
+                minimumScore: selection.minimumScore,
             },
             generation: {
                 stopReason: generation.stopReason,

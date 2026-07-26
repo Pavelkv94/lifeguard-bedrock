@@ -4,7 +4,7 @@ import { cosineSimilarity } from './cosine-similarity';
 
 @Controller('bedrock')
 export class BedrockController {
-  constructor(private readonly bedrockService: BedrockService) { }
+  constructor(private readonly bedrockService: BedrockService) {}
 
   @Get('smoke')
   smokeTest() {
@@ -29,36 +29,29 @@ export class BedrockController {
   }
 
   @Get('embedding-similarity')
-async embeddingSimilarityTest() {
-  const texts = {
-    pesel:
-      'A foreign resident can apply for a PESEL number at a municipal office.',
-    identity:
-      'The municipality issues identification numbers to foreigners living in Poland.',
-    pasta:
-      'Boil the pasta in salted water and serve it with tomato sauce.',
-  };
+  async embeddingSimilarityTest() {
+    const texts = {
+      pesel:
+        'A foreign resident can apply for a PESEL number at a municipal office.',
+      identity:
+        'The municipality issues identification numbers to foreigners living in Poland.',
+      pasta: 'Boil the pasta in salted water and serve it with tomato sauce.',
+    };
 
-  const [peselEmbedding, identityEmbedding, pastaEmbedding] =
-    await Promise.all([
-      this.bedrockService.createEmbedding(texts.pesel),
-      this.bedrockService.createEmbedding(texts.identity),
-      this.bedrockService.createEmbedding(texts.pasta),
-    ]);
+    const [peselEmbedding, identityEmbedding, pastaEmbedding] =
+      await Promise.all([
+        this.bedrockService.createEmbedding(texts.pesel),
+        this.bedrockService.createEmbedding(texts.identity),
+        this.bedrockService.createEmbedding(texts.pasta),
+      ]);
 
-  return {
-    texts,
-    similarities: {
-      peselToIdentity: cosineSimilarity(
-        peselEmbedding,
-        identityEmbedding,
-      ),
-      peselToPasta: cosineSimilarity(peselEmbedding, pastaEmbedding),
-      identityToPasta: cosineSimilarity(
-        identityEmbedding,
-        pastaEmbedding,
-      ),
-    },
-  };
-}
+    return {
+      texts,
+      similarities: {
+        peselToIdentity: cosineSimilarity(peselEmbedding, identityEmbedding),
+        peselToPasta: cosineSimilarity(peselEmbedding, pastaEmbedding),
+        identityToPasta: cosineSimilarity(identityEmbedding, pastaEmbedding),
+      },
+    };
+  }
 }

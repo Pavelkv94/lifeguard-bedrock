@@ -26,6 +26,7 @@ export interface AgentConverseResult {
 }
 export declare class BedrockService {
     private readonly client;
+    private readonly requestTimeoutMs;
     private readonly modelId;
     private readonly embeddingModelId;
     constructor(client: BedrockRuntimeClient, configService: ConfigService);

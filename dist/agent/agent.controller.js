@@ -21,16 +21,18 @@ let AgentController = class AgentController {
     constructor(agentService) {
         this.agentService = agentService;
     }
-    chat(input) {
-        return this.agentService.run(input.question);
+    chat(input, request) {
+        return this.agentService.run(input.question, request.requestId);
     }
 };
 exports.AgentController = AgentController;
 __decorate([
     (0, common_1.Post)('chat'),
+    (0, common_1.HttpCode)(common_1.HttpStatus.OK),
     __param(0, (0, common_1.Body)()),
+    __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [agent_chat_request_dto_1.AgentChatRequestDto]),
+    __metadata("design:paramtypes", [agent_chat_request_dto_1.AgentChatRequestDto, Object]),
     __metadata("design:returntype", void 0)
 ], AgentController.prototype, "chat", null);
 exports.AgentController = AgentController = __decorate([

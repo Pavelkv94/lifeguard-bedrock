@@ -26,10 +26,11 @@ exports.RagModule = RagModule = __decorate([
                     const region = configService.getOrThrow('AWS_REGION');
                     return new client_bedrock_agent_runtime_1.BedrockAgentRuntimeClient({
                         region,
+                        maxAttempts: 3,
                     });
                 },
             },
-            rag_service_1.RagService
+            rag_service_1.RagService,
         ],
         exports: [rag_service_1.RagService],
     })
