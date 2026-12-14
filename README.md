@@ -1,98 +1,65 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# LifeGuide (lifeguard-bedrock)
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A NestJS backend for an AI assistant that helps people who moved to Poland with administrative questions: PESEL, residence registration, school enrolment and NFZ healthcare. Answers are grounded in official sources through Amazon Bedrock. It is a hands-on learning prototype, not a production service. The progress log is in [LEARNING_LOG.md](LEARNING_LOG.md).
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## How it works
 
-## Description
-
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
-
-```bash
-$ npm install
+```
+POST /chat         question → Knowledge Base Retrieve → relevance filter → Claude (Converse) → answer + sources
+POST /agent/chat   Claude decides when to call the search_knowledge_base tool (up to 3 iterations)
+POST /rag/retrieve raw retrieval results, for debugging
+GET  /bedrock/*    smoke checks for Converse and Titan embeddings
 ```
 
-## Compile and run the project
+- **Retrieval**: a Bedrock Knowledge Base (vector search) with an optional `topic` metadata filter. Chunks below a relevance score of 0.3 are dropped. If nothing relevant remains, `/chat` answers "not enough reliable information" **without calling the model**.
+- **Generation**: Claude via the Converse API at temperature 0. The system prompt treats retrieved text as untrusted data and asks the model to cite `[SOURCE n]`.
+- **Observability**: every response carries an `x-request-id` header. Valid incoming ids are kept. Each request is logged as structured JSON. [`cloudwatch-dashboard.json`](cloudwatch-dashboard.json) charts Bedrock invocations, latency and tokens.
+- **Knowledge corpus**: [`knowledge/`](knowledge/) holds the normalised source documents uploaded to the Knowledge Base.
+
+## Configuration
+
+Set these in the environment or in `.env`:
+
+| Variable | Purpose |
+|---|---|
+| `AWS_REGION` | Region of the Bedrock resources, e.g. `eu-central-1` |
+| `BEDROCK_KNOWLEDGE_BASE_ID` | Knowledge Base used for retrieval |
+| `BEDROCK_CHAT_MODEL_ID` | Converse model or inference profile, e.g. `eu.anthropic.claude-haiku-4-5-20251001-v1:0` |
+| `BEDROCK_EMBEDDING_MODEL_ID` | Titan embeddings model for `/bedrock/embedding-*` |
+| `PORT` | HTTP port, default `3000` |
+
+AWS credentials come from the default SDK chain, for example an IAM Identity Center profile.
+
+## Run
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm ci
+npm run start:dev
 ```
-
-## Run tests
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+curl -s localhost:3000/chat \
+  -H 'content-type: application/json' \
+  -d '{"question":"How can a foreigner get a PESEL number?","topic":"pesel"}'
 ```
 
-## Deployment
+### Request rules
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+| Endpoint | Body |
+|---|---|
+| `POST /chat` | `question` (3–1000 chars), optional `numberOfResults` (1–5, default 3), optional `topic` (`pesel`, `residence_registration`, `school_enrollment`, `healthcare`) |
+| `POST /agent/chat` | `question` (3–1000 chars) |
+| `POST /rag/retrieve` | `query` (3–1000 chars), optional `numberOfResults` (1–10), optional `topic` |
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+Unknown fields are rejected with 400.
+
+## Tests and evaluation
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+npm run lint:check
+npm test            # unit tests
+npm run test:e2e    # HTTP tests, Bedrock mocked
+npm run eval:agent  # runs evaluation/cases.json against a running server (real Bedrock)
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+CI runs lint, build, unit and e2e tests on every pull request. The evaluation needs AWS access, so it is not part of CI.
