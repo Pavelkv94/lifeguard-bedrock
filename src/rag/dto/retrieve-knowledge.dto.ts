@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
@@ -11,6 +12,7 @@ import {
 export class RetrieveKnowledgeDto {
   @IsString()
   @MinLength(3)
+  @MaxLength(1000)
   query!: string;
 
   @IsOptional()

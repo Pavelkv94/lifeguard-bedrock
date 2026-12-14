@@ -61,7 +61,7 @@ describe('HTTP API (e2e, Bedrock mocked)', () => {
     const response = await request(app.getHttpServer())
       .post('/chat')
       .send({ question: 'Where do I get a PESEL?' })
-      .expect(201);
+      .expect(200);
 
     expect(response.headers['x-request-id']).toEqual(expect.any(String));
     expect(response.body).toMatchObject({
@@ -100,6 +100,7 @@ describe('HTTP API (e2e, Bedrock mocked)', () => {
       'an unexpected field',
       { question: 'Where do I get a PESEL?', admin: true },
     ],
+    ['a question over 1000 characters', { question: 'x'.repeat(1001) }],
   ])('POST /chat rejects %s with 400', async (_name, body) => {
     await request(app.getHttpServer()).post('/chat').send(body).expect(400);
     expect(retrieve).not.toHaveBeenCalled();
@@ -109,6 +110,19 @@ describe('HTTP API (e2e, Bedrock mocked)', () => {
     await request(app.getHttpServer())
       .post('/agent/chat')
       .send({ question: 'x'.repeat(1001) })
+      .expect(400);
+  });
+
+  it('POST /rag/retrieve returns 200 and validates the query length', async () => {
+    retrieve.mockResolvedValue([]);
+
+    await request(app.getHttpServer())
+      .post('/rag/retrieve')
+      .send({ query: 'PESEL office' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .post('/rag/retrieve')
+      .send({ query: 'x'.repeat(1001) })
       .expect(400);
   });
 });

@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
@@ -11,6 +12,7 @@ import {
 export class ChatRequestDto {
   @IsString()
   @MinLength(3)
+  @MaxLength(1000)
   question!: string;
 
   @IsOptional()
