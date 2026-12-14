@@ -1,2 +1,9 @@
 node_modules
 .env
+
+# build output (produced by `nest build`)
+/dist
+*.tsbuildinfo
+
+# test coverage
+/coverage
