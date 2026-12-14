@@ -1,6 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { RequestLoggingInterceptor } from './observability/request-logging.interceptor';
 
 async function bootstrap() {
@@ -18,4 +18,11 @@ async function bootstrap() {
 
   await app.listen(process.env.PORT ?? 3000);
 }
-bootstrap();
+bootstrap().catch((error: unknown) => {
+  // e.g. a missing AWS_REGION / BEDROCK_KNOWLEDGE_BASE_ID or a busy port
+  new Logger('Bootstrap').error(
+    'Failed to start the application',
+    error instanceof Error ? error.stack : String(error),
+  );
+  process.exit(1);
+});
