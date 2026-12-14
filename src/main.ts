@@ -1,20 +1,10 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { Logger, ValidationPipe } from '@nestjs/common';
-import { RequestLoggingInterceptor } from './observability/request-logging.interceptor';
+import { Logger } from '@nestjs/common';
+import { configureApp } from './configure-app';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
-
-  app.useGlobalInterceptors(new RequestLoggingInterceptor());
+  const app = configureApp(await NestFactory.create(AppModule));
 
   await app.listen(process.env.PORT ?? 3000);
 }
